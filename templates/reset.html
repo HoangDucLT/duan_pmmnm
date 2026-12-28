@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Đặt mật khẩu mới{% endblock %}
+{% block content %}
+<div class="auth-box">
+  <h1 class="h3 mb-3">Đặt mật khẩu mới</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="password">Mật khẩu mới</label>
+    <input class="form-control mb-3" type="password" id="password" name="password" required>
+    <label class="form-label" for="confirm">Nhập lại mật khẩu</label>
+    <input class="form-control mb-3" type="password" id="confirm" name="confirm" required>
+    <button class="btn btn-success w-100">Đổi mật khẩu</button>
+  </form>
+</div>
+{% endblock %}

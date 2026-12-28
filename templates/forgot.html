@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Quên mật khẩu{% endblock %}
+{% block content %}
+<div class="auth-box">
+  <h1 class="h3 mb-3">Quên mật khẩu</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="email">Email đã đăng ký</label>
+    <input class="form-control mb-3" type="email" id="email" name="email" required>
+    <button class="btn btn-success w-100">Gửi link đặt lại</button>
+  </form>
+</div>
+{% endblock %}

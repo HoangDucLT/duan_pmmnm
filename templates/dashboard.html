@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Tổng quan{% endblock %}
+
+{% macro money(n) %}{{ "{:,}".format(n).replace(",", ".") }} ₫{% endmacro %}
+
+{% block content %}
+{% set icons = {'Ăn uống':'cup-hot', 'Di chuyển':'bus-front', 'Giải trí':'controller',
+  'Mua sắm':'bag', 'Hóa đơn':'receipt', 'Lương':'cash-stack', 'Thưởng':'gift',
+  'Thu nhập khác':'piggy-bank'} %}
+
+<p class="text-secondary mb-2">Xin chào, {{ session.username }}. Đây là tình hình tháng {{ month }}.</p>
+
+<section class="balance">
+  <div>
+    <div>Chênh lệch thu chi tháng này</div>
+    <div class="balance-number">{{ money(income - expense) }}</div>
+  </div>
+  <div class="balance-split">
+    <div><i class="bi bi-arrow-down-circle"></i> Thu<strong>{{ money(income) }}</strong></div>
+    <div><i class="bi bi-arrow-up-circle"></i> Chi<strong>{{ money(expense) }}</strong></div>
+  </div>
+</section>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-7">
+    <section class="panel">
+      <h2>Giao dịch gần đây</h2>
+      {% for t in recent %}
+      <div class="row-item">
+        <span class="icon {{ t.type }}"><i class="bi bi-{{ icons.get(t.name, 'tag') }}"></i></span>
+        <span class="flex-grow-1">{{ t.name }}<small>{{ t.date }} {{ t.note or '' }}</small></span>
+        <strong class="{{ 'text-success' if t.type == 'income' else 'text-danger' }}">
+          {{ '+' if t.type == 'income' else '-' }}{{ money(t.amount) }}</strong>
+      </div>
+      {% else %}
+      <div class="empty">
+        <i class="bi bi-wallet2"></i>
+        <p>Chưa có giao dịch nào.<br>Khoản thu chi của bạn sẽ hiện ở đây.</p>
+        <a class="btn btn-success" href="{{ url_for('transactions') }}">Đến trang Giao dịch</a>
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="panel">
+      {% for kind, label in [('expense','Danh mục chi'), ('income','Danh mục thu')] %}
+      <h2 class="{{ 'mt-4' if not loop.first }}">{{ label }}</h2>
+      <div class="cat-grid">
+        {% for c in categories if c.type == kind %}
+        <div><span class="icon {{ kind }}"><i class="bi bi-{{ icons.get(c.name, 'tag') }}"></i></span>{{ c.name }}</div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}
