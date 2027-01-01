@@ -55,6 +55,7 @@ def build_filter_query(user_id, args):
     raw_end = args.get("end_date", "").strip()
     raw_type = args.get("type", "").strip()
     raw_cat = args.get("category_id", "").strip()
+    raw_note_status = args.get("note_status", "").strip()
     raw_q = args.get("q", "").strip()
 
     start_date = _parse_date(raw_start)
@@ -92,16 +93,34 @@ def build_filter_query(user_id, args):
         except ValueError:
             warnings.append("Danh mục lọc không hợp lệ nên đã được bỏ qua.")
 
+    note_status = raw_note_status if raw_note_status in ("has", "empty") else ""
+    if note_status == "has":
+        conditions.append("TRIM(COALESCE(t.note, '')) != ''")
+    elif note_status == "empty":
+        conditions.append("TRIM(COALESCE(t.note, '')) = ''")
+
     if raw_q:
-        # So khớp không phân biệt hoa/thường và không dấu tiếng Việt (cả đ/Đ)
-        conditions.append("vn_normalize(COALESCE(t.note, '')) LIKE ? ESCAPE '\\'")
-        params.append(f"%{_escape_like(normalize_vi(raw_q))}%")
+        # Tìm thông minh: ghi chú + tên danh mục (chữ thường, không dấu) + số tiền (nếu nhập số)
+        like_q = f"%{_escape_like(normalize_vi(raw_q))}%"
+        or_clauses = [
+            "vn_normalize(COALESCE(t.note, '')) LIKE ? ESCAPE '\\'",
+            "vn_normalize(c.name) LIKE ? ESCAPE '\\'",
+        ]
+        params.extend([like_q, like_q])
+
+        cleaned_num = raw_q.replace(".", "").replace(",", "").replace(" ", "")
+        if cleaned_num.isdigit():
+            or_clauses.append("CAST(t.amount AS TEXT) LIKE ?")
+            params.append(f"%{cleaned_num}%")
+
+        conditions.append("(" + " OR ".join(or_clauses) + ")")
 
     filters = {
         "start_date": start_date,
         "end_date": end_date,
         "type": tx_type,
         "category_id": category_id,
+        "note_status": note_status,
         "q": raw_q,
     }
     has_filters = any(filters.values())
@@ -202,10 +221,12 @@ def init_transactions(app, login_required):
         ).fetchall()
 
         # Tính tổng thu, tổng chi, số dư theo đúng kết quả bộ lọc hiện tại
+        # JOIN categories để dùng chung where_sql khi lọc theo tên danh mục (c.name)
         totals = dict(db.execute(
             f"""
             SELECT t.type, COALESCE(SUM(t.amount), 0)
             FROM transactions t
+            JOIN categories c ON c.id = t.category_id AND c.user_id = t.user_id
             WHERE {where_sql}
             GROUP BY t.type
             """,
