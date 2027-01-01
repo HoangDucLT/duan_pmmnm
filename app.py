@@ -151,13 +151,12 @@ def dashboard():
     )
 
 
-# TODO Thành viên 2: giao dịch, hạn mức
-@app.route("/transactions")
-@login_required
-def transactions():
-    return render_template("coming_soon.html", title="Giao dịch")
+# ---------- Giao dịch & Danh mục (Thành viên 2) ----------
+from transactions import init_transactions
+init_transactions(app, login_required)
 
 
+# TODO Thành viên 2: hạn mức
 @app.route("/budgets")
 @login_required
 def budgets():

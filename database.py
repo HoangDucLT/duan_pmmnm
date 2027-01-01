@@ -1,8 +1,18 @@
 """Kết nối SQLite và khởi tạo cơ sở dữ liệu."""
 import sqlite3
+import unicodedata
 from pathlib import Path
 
 from flask import g
+
+
+def normalize_vi(text):
+    """Chuyển chuỗi về chữ thường và bỏ dấu tiếng Việt (kể cả đ/Đ)."""
+    if text is None:
+        return ""
+    s = str(text).lower().replace("đ", "d")
+    s = unicodedata.normalize("NFD", s)
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
 
 DB_PATH = Path(__file__).parent / "instance" / "chi_tieu.db"
 
@@ -58,6 +68,7 @@ def get_db():
         g.db = sqlite3.connect(DB_PATH)
         g.db.row_factory = sqlite3.Row      # lấy cột theo tên: row["name"]
         g.db.execute("PRAGMA foreign_keys = ON")
+        g.db.create_function("vn_normalize", 1, normalize_vi)
     return g.db
 
 

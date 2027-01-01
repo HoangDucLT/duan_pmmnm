@@ -38,3 +38,29 @@ body { background: #f1f5f3; }
 .row-item small { display: block; color: #6c757d; }
 .empty { text-align: center; color: #6c757d; padding: 3rem 1rem; }
 .empty i { font-size: 3rem; }
+
+/* Giao dịch & Danh mục (Giai đoạn 2) */
+.summary-card {
+  background: #fff; border: 1px solid #dfe7e2; border-radius: 14px;
+  padding: 1.1rem 1.25rem; height: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+}
+.summary-card .label { font-size: .875rem; color: #5c6b63; margin-bottom: .25rem; }
+.summary-card .value { font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.summary-card.balance-card { background: var(--brand); border-color: var(--brand); color: #fff; }
+.summary-card.balance-card .label { color: rgba(255,255,255,.8); }
+.summary-card .icon-sm {
+  display: inline-grid; place-items: center; width: 42px; height: 42px;
+  border-radius: 50%; font-size: 1.2rem; flex-shrink: 0;
+}
+.summary-card.balance-card .icon-sm { background: rgba(255,255,255,.14); color: #fff; }
+
+.tx-table th { font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; color: #5c6b63; font-weight: 600; white-space: nowrap; }
+.tx-table td { vertical-align: middle; }
+.tx-icon-sm {
+  display: inline-grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 50%; font-size: .95rem; flex-shrink: 0;
+}
+.tx-icon-sm.expense { background: #fdecea; color: #b42318; }
+.tx-icon-sm.income  { background: #e3f4e8; color: #146c2e; }
+.form-panel { max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #dfe7e2; border-radius: 16px; padding: 1.75rem; }

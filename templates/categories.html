@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Quản lý danh mục - Sổ Chi Tiêu{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-0">Quản lý Danh mục</h1>
+    <small class="text-secondary">
+      Thêm, sửa tên hoặc xóa danh mục thu/chi cá nhân — hiện có {{ (expense_cats | length) + (income_cats | length) }} danh mục.
+    </small>
+  </div>
+  <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Về trang Giao dịch
+  </a>
+</div>
+
+<!-- Form thêm danh mục mới -->
+<section class="panel mb-3">
+  <h2>Thêm danh mục mới</h2>
+  <form method="post" action="{{ url_for('category_add') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-6">
+      <label for="cat_name" class="form-label small text-secondary mb-1">Tên danh mục</label>
+      <input type="text" id="cat_name" name="name" class="form-control" maxlength="50"
+             placeholder="Ví dụ: Tiền nhà, Sách vở, Freelance..." required>
+    </div>
+    <div class="col-md-3">
+      <label for="cat_type" class="form-label small text-secondary mb-1">Loại</label>
+      <select id="cat_type" name="type" class="form-select" required>
+        <option value="expense">Chi tiêu</option>
+        <option value="income">Thu nhập</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-success w-100">
+        <i class="bi bi-plus-lg me-1"></i>Thêm danh mục
+      </button>
+    </div>
+  </form>
+</section>
+
+<!-- Danh sách danh mục Chi / Thu -->
+<div class="row g-3">
+  {% for kind, label, items in [('expense', 'Danh mục chi', expense_cats), ('income', 'Danh mục thu', income_cats)] %}
+  <div class="col-lg-6">
+    <section class="panel">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="mb-0">{{ label }}</h2>
+        <span class="badge bg-light text-dark border">{{ items | length }} danh mục</span>
+      </div>
+
+      {% for c in items %}
+      {% set in_use = (c.tx_count > 0 or c.budget_count > 0) %}
+      <div class="row-item">
+        <span class="tx-icon-sm {{ kind }}">
+          <i class="bi bi-{{ category_icons.get(c.name, 'tag') }}"></i>
+        </span>
+        <div class="flex-grow-1">
+          <div class="fw-medium">{{ c.name }}</div>
+          <small>
+            {{ c.tx_count }} giao dịch{% if c.budget_count > 0 %} · {{ c.budget_count }} hạn mức{% endif %}
+          </small>
+        </div>
+        <div class="text-nowrap">
+          <button type="button" class="btn btn-outline-primary btn-sm"
+                  title="Đổi tên danh mục"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editCatModal"
+                  data-edit-url="{{ url_for('category_edit', cat_id=c.id) }}"
+                  data-cat-name="{{ c.name }}"
+                  data-cat-type="{{ 'Chi tiêu' if kind == 'expense' else 'Thu nhập' }}">
+            <i class="bi bi-pencil"></i>
+          </button>
+          {% if in_use %}
+          <button type="button" class="btn btn-outline-secondary btn-sm ms-1" disabled
+                  title="Đang có giao dịch hoặc hạn mức sử dụng nên chưa thể xóa">
+            <i class="bi bi-lock"></i>
+          </button>
+          {% else %}
+          <button type="button" class="btn btn-outline-danger btn-sm ms-1"
+                  title="Xóa danh mục"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteCatModal"
+                  data-delete-url="{{ url_for('category_delete', cat_id=c.id) }}"
+                  data-cat-name="{{ c.name }}">
+            <i class="bi bi-trash"></i>
+          </button>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="empty py-4">
+        <p class="mb-0">Chưa có danh mục nào.</p>
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Hộp thoại sửa (đổi tên) danh mục -->
+<div class="modal fade" id="editCatModal" tabindex="-1" aria-labelledby="editCatModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" id="editCatForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="editCatModalLabel">Đổi tên danh mục</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-secondary mb-2">
+            Loại danh mục: <strong id="editCatType"></strong>
+          </p>
+          <label for="editCatName" class="form-label fw-medium">Tên danh mục mới</label>
+          <input type="text" id="editCatName" name="name" class="form-control" maxlength="50" required>
+          <small class="text-secondary d-block mt-2">
+            Các giao dịch và hạn mức đang dùng danh mục này sẽ tự động cập nhật theo tên mới.
+          </small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Hộp thoại xác nhận xóa danh mục -->
+<div class="modal fade" id="deleteCatModal" tabindex="-1" aria-labelledby="deleteCatModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 fw-bold" id="deleteCatModalLabel">Xác nhận xóa danh mục</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-1">Bạn có chắc chắn muốn xóa danh mục <strong class="text-danger" id="deleteCatName"></strong>?</p>
+        <small class="text-secondary">Chỉ có thể xóa những danh mục chưa được sử dụng trong giao dịch hoặc hạn mức.</small>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        <form method="post" id="deleteCatForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger">Xóa danh mục</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const editCatModal = document.getElementById("editCatModal");
+  const editCatNameInput = document.getElementById("editCatName");
+  editCatModal.addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    document.getElementById("editCatForm").action = trigger.dataset.editUrl;
+    document.getElementById("editCatType").textContent = trigger.dataset.catType;
+    editCatNameInput.value = trigger.dataset.catName;
+  });
+  editCatModal.addEventListener("shown.bs.modal", function () {
+    editCatNameInput.focus();
+    editCatNameInput.select();
+  });
+
+  const deleteCatModal = document.getElementById("deleteCatModal");
+  deleteCatModal.addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    document.getElementById("deleteCatForm").action = trigger.dataset.deleteUrl;
+    document.getElementById("deleteCatName").textContent = trigger.dataset.catName;
+  });
+</script>
+{% endblock %}

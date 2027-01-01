@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Giao dịch - Sổ Chi Tiêu{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-0">Quản lý Giao dịch</h1>
+    <small class="text-secondary">
+      {% if filters.has_filters %}
+        {% if summary.count > 0 %}
+          Đang lọc: tìm thấy {{ summary.count }} giao dịch phù hợp.
+        {% else %}
+          Không có giao dịch nào khớp với bộ lọc hiện tại.
+        {% endif %}
+      {% else %}
+        {% if summary.count > 0 %}
+          Theo dõi, thêm, sửa và xóa các khoản thu/chi — hiện có {{ summary.count }} giao dịch.
+        {% else %}
+          Chưa có giao dịch nào. Hãy bắt đầu ghi chép các khoản thu/chi của bạn.
+        {% endif %}
+      {% endif %}
+    </small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('categories') }}" class="btn btn-outline-success">
+      <i class="bi bi-tags me-1"></i>Quản lý danh mục
+    </a>
+    <a href="{{ url_for('transaction_new') }}" class="btn btn-success">
+      <i class="bi bi-plus-lg me-1"></i>Thêm giao dịch
+    </a>
+  </div>
+</div>
+
+<!-- 3 thẻ tóm tắt tự động cập nhật theo bộ lọc -->
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="summary-card">
+      <div>
+        <div class="label">Tổng Thu</div>
+        <div class="value text-success">{{ summary.income | vnd }}</div>
+      </div>
+      <span class="icon-sm icon income"><i class="bi bi-arrow-down-circle"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="summary-card">
+      <div>
+        <div class="label">Tổng Chi</div>
+        <div class="value text-danger">{{ summary.expense | vnd }}</div>
+      </div>
+      <span class="icon-sm icon expense"><i class="bi bi-arrow-up-circle"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="summary-card balance-card">
+      <div>
+        <div class="label">Số dư hiện tại</div>
+        <div class="value">{{ summary.balance | vnd }}</div>
+      </div>
+      <span class="icon-sm"><i class="bi bi-wallet2"></i></span>
+    </div>
+  </div>
+</div>
+
+<!-- Bộ lọc & Tìm kiếm -->
+<section class="panel mb-3">
+  <form method="get" action="{{ url_for('transactions') }}" id="filterForm" class="row g-2 align-items-end">
+    <div class="col-sm-6 col-lg-2">
+      <label for="start_date" class="form-label small text-secondary mb-1">Từ ngày</label>
+      <input type="date" id="start_date" name="start_date" class="form-control form-control-sm"
+             value="{{ filters.start_date }}">
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label for="end_date" class="form-label small text-secondary mb-1">Đến ngày</label>
+      <input type="date" id="end_date" name="end_date" class="form-control form-control-sm"
+             value="{{ filters.end_date }}">
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label for="filter_type" class="form-label small text-secondary mb-1">Loại</label>
+      <select id="filter_type" name="type" class="form-select form-select-sm">
+        <option value="" {{ 'selected' if not filters.type }}>Tất cả</option>
+        <option value="income" {{ 'selected' if filters.type == 'income' }}>Thu</option>
+        <option value="expense" {{ 'selected' if filters.type == 'expense' }}>Chi</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label for="filter_category" class="form-label small text-secondary mb-1">Danh mục</label>
+      <select id="filter_category" name="category_id" class="form-select form-select-sm">
+        <option value="">Tất cả danh mục</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}" data-type="{{ c.type }}"
+                {{ 'selected' if filters.category_id == (c.id | string) }}>
+          {{ c.name }} ({{ 'Thu' if c.type == 'income' else 'Chi' }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-sm-12 col-lg-2">
+      <label for="search_q" class="form-label small text-secondary mb-1">Tìm theo ghi chú</label>
+      <input type="text" id="search_q" name="q" class="form-control form-control-sm"
+             placeholder="VD: ca phe, an trua..." value="{{ filters.q }}"
+             title="Hỗ trợ tìm chữ thường và không dấu tiếng Việt">
+    </div>
+    <div class="col-sm-12 col-lg-2 d-flex gap-2">
+      <button type="submit" class="btn btn-success btn-sm flex-grow-1">
+        <i class="bi bi-funnel me-1"></i>Lọc
+      </button>
+      {% if filters.has_filters %}
+      <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary btn-sm" title="Xóa bộ lọc">
+        <i class="bi bi-x-lg"></i>
+      </a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+<!-- Bảng danh sách giao dịch -->
+<section class="panel">
+  {% if transactions %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 tx-table">
+      <thead>
+        <tr>
+          <th>Ngày</th>
+          <th>Danh mục</th>
+          <th>Loại</th>
+          <th>Ghi chú</th>
+          <th class="text-end">Số tiền</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        <tr>
+          <td class="text-nowrap text-secondary">{{ t.date }}</td>
+          <td class="text-nowrap">
+            <div class="d-flex align-items-center gap-2">
+              <span class="tx-icon-sm {{ t.type }}">
+                <i class="bi bi-{{ category_icons.get(t.category_name, 'tag') }}"></i>
+              </span>
+              <span class="fw-medium">{{ t.category_name }}</span>
+            </div>
+          </td>
+          <td class="text-nowrap">
+            {% if t.type == 'income' %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle">Thu</span>
+            {% else %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Chi</span>
+            {% endif %}
+          </td>
+          <td class="text-break">{{ t.note if t.note else '—' }}</td>
+          <td class="text-end text-nowrap fw-bold {{ 'text-success' if t.type == 'income' else 'text-danger' }}">
+            {{ '+' if t.type == 'income' else '-' }}{{ t.amount | vnd }}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('transaction_edit', tx_id=t.id) }}"
+               class="btn btn-outline-primary btn-sm" title="Sửa giao dịch">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-outline-danger btn-sm ms-1"
+                    title="Xóa giao dịch"
+                    data-bs-toggle="modal"
+                    data-bs-target="#deleteTxModal"
+                    data-delete-url="{{ url_for('transaction_delete', tx_id=t.id) }}"
+                    data-tx-label="{{ t.category_name }} ({{ '+' if t.type == 'income' else '-' }}{{ t.amount | vnd }}) ngày {{ t.date }}">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <i class="bi bi-receipt"></i>
+    {% if filters.has_filters %}
+    <p class="mt-2 mb-3">Không tìm thấy giao dịch nào phù hợp với bộ lọc hiện tại.</p>
+    <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary btn-sm">Xóa bộ lọc</a>
+    {% else %}
+    <p class="mt-2 mb-3">Chưa có giao dịch nào.<br>Hãy thêm khoản thu hoặc chi đầu tiên của bạn.</p>
+    <a href="{{ url_for('transaction_new') }}" class="btn btn-success">
+      <i class="bi bi-plus-lg me-1"></i>Thêm giao dịch
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<!-- Hộp thoại xác nhận xóa giao dịch -->
+<div class="modal fade" id="deleteTxModal" tabindex="-1" aria-labelledby="deleteTxModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 fw-bold" id="deleteTxModalLabel">Xác nhận xóa giao dịch</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-1">Bạn có chắc chắn muốn xóa giao dịch sau không?</p>
+        <p class="fw-semibold text-danger mb-0" id="deleteTxLabel"></p>
+        <small class="text-secondary">Thao tác này không thể hoàn tác.</small>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        <form method="post" id="deleteTxForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger">Xóa giao dịch</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Tự lọc danh sách danh mục theo Loại đang chọn trên thanh bộ lọc
+  const filterType = document.getElementById("filter_type");
+  const filterCategory = document.getElementById("filter_category");
+
+  function syncCategoryFilter() {
+    const selectedType = filterType.value;
+    let currentStillVisible = true;
+
+    for (const opt of filterCategory.options) {
+      if (!opt.value) continue;
+      const match = !selectedType || opt.dataset.type === selectedType;
+      opt.hidden = !match;
+      opt.disabled = !match;
+      if (opt.selected && !match) {
+        currentStillVisible = false;
+      }
+    }
+    if (!currentStillVisible) {
+      filterCategory.value = "";
+    }
+  }
+
+  filterType.addEventListener("change", syncCategoryFilter);
+  syncCategoryFilter();
+
+  // Gắn URL và mô tả giao dịch vào modal xác nhận xóa
+  const deleteModal = document.getElementById("deleteTxModal");
+  deleteModal.addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    document.getElementById("deleteTxForm").action = trigger.dataset.deleteUrl;
+    document.getElementById("deleteTxLabel").textContent = trigger.dataset.txLabel;
+  });
+</script>
+{% endblock %}
