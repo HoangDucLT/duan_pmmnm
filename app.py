@@ -156,18 +156,9 @@ from transactions import init_transactions
 init_transactions(app, login_required)
 
 
-# TODO Thành viên 2: hạn mức
-@app.route("/budgets")
-@login_required
-def budgets():
-    return render_template("coming_soon.html", title="Hạn mức")
-
-
-# TODO Thành viên 3: thống kê
-@app.route("/statistics")
-@login_required
-def statistics():
-    return render_template("coming_soon.html", title="Thống kê")
+# ---------- Hạn mức, Thống kê & Xuất CSV (Thành viên 3) ----------
+from reports import init_reports
+init_reports(app, login_required)
 
 from auth_extra import init_auth
 init_auth(app)

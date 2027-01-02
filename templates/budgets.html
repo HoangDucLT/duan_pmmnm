@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}Hạn mức chi tiêu - Sổ Chi Tiêu{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Hạn mức Chi tiêu</h1>
+    <p class="page-subtitle">
+      Theo dõi ngân sách tháng {{ month_label }} — cảnh báo khi đạt 80% và vượt 100% hạn mức.
+    </p>
+  </div>
+  <form method="get" action="{{ url_for('budgets') }}" class="d-flex align-items-center gap-2">
+    <label for="budget_month" class="small text-secondary text-nowrap mb-0">Chọn tháng:</label>
+    <input type="month" id="budget_month" name="month" class="form-control form-control-sm"
+           value="{{ month }}" onchange="this.form.submit()">
+    <button type="submit" class="btn btn-outline-success btn-sm">Xem</button>
+  </form>
+</div>
+
+<!-- Cảnh báo tổng hợp nếu có danh mục đạt/vượt hạn mức -->
+{% if summary.over_count > 0 %}
+<div class="alert alert-danger app-alert mb-3" role="alert">
+  <i class="bi bi-exclamation-triangle-fill fs-5" aria-hidden="true"></i>
+  <div>
+    <strong>Cảnh báo vượt hạn mức!</strong>
+    Có <strong>{{ summary.over_count }}</strong> danh mục đã chi tiêu từ <strong>100%</strong> hạn mức trở lên trong tháng {{ month_label }}.
+  </div>
+</div>
+{% elif summary.warning_count > 0 %}
+<div class="alert alert-warning app-alert mb-3" role="alert">
+  <i class="bi bi-exclamation-circle-fill fs-5" aria-hidden="true"></i>
+  <div>
+    <strong>Lưu ý chi tiêu:</strong>
+    Có <strong>{{ summary.warning_count }}</strong> danh mục đã dùng từ <strong>80% đến 99%</strong> hạn mức tháng {{ month_label }}.
+  </div>
+</div>
+{% endif %}
+
+<!-- 3 thẻ tóm tắt hạn mức tháng -->
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="summary-card">
+      <div>
+        <div class="label">Tổng hạn mức đã đặt</div>
+        <div class="value">{{ summary.total_limit | vnd }}</div>
+        <small class="text-secondary">{{ summary.budgeted_count }}/{{ items | length }} danh mục chi</small>
+      </div>
+      <span class="icon-sm income" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="summary-card">
+      <div>
+        <div class="label">Đã chi (danh mục có hạn mức)</div>
+        <div class="value {{ 'text-danger' if summary.overall_percent >= 100 else ('text-warning-emphasis' if summary.overall_percent >= 80 else 'text-success') }}">
+          {{ summary.total_spent_budgeted | vnd }}
+        </div>
+        <small class="text-secondary tabular">
+          Tổng chi cả tháng: {{ summary.total_spent_all | vnd }}
+        </small>
+      </div>
+      <span class="icon-sm expense" aria-hidden="true"><i class="bi bi-cash-coin"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="summary-card balance-card">
+      <div>
+        <div class="label">Tiến độ chung tháng {{ month_label }}</div>
+        <div class="value">{{ summary.overall_percent }}%</div>
+        <small class="text-white-50 tabular">
+          {% if summary.total_limit > 0 %}
+            {% if summary.total_limit >= summary.total_spent_budgeted %}
+              Còn lại {{ (summary.total_limit - summary.total_spent_budgeted) | vnd }}
+            {% else %}
+              Vượt {{ (summary.total_spent_budgeted - summary.total_limit) | vnd }}
+            {% endif %}
+          {% else %}
+            Chưa đặt hạn mức nào
+          {% endif %}
+        </small>
+      </div>
+      <span class="icon-sm" aria-hidden="true"><i class="bi bi-speedometer2"></i></span>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Form đặt / cập nhật hạn mức -->
+  <div class="col-lg-4">
+    <section class="panel">
+      <h2 class="mb-3"><i class="bi bi-sliders me-1 text-success" aria-hidden="true"></i>Đặt / Cập nhật hạn mức</h2>
+      {% if items %}
+      <form method="post" action="{{ url_for('budget_save') }}" id="budgetForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="month_year" value="{{ month }}">
+
+        <div class="mb-3">
+          <label for="budget_category" class="form-label small fw-semibold">Danh mục chi tiêu</label>
+          <select id="budget_category" name="category_id" class="form-select" required>
+            <option value="">-- Chọn danh mục --</option>
+            {% for item in items %}
+            <option value="{{ item.category_id }}" data-current-limit="{{ item.amount_limit }}">
+              {{ item.category_name }}
+              {% if item.amount_limit > 0 %}(Hiện tại: {{ item.amount_limit | vnd }}){% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="amount_limit" class="form-label small fw-semibold">Hạn mức tối đa / tháng</label>
+          <div class="input-group">
+            <input type="text" inputmode="numeric" id="amount_limit" name="amount_limit"
+                   class="form-control fw-semibold tabular" placeholder="VD: 2000" required>
+            <select name="amount_scale" id="amount_scale" class="form-select bg-light" style="max-width: 112px;"
+                    aria-label="Đơn vị tiền tệ">
+              <option value="1000" selected>.000 ₫</option>
+              <option value="1">₫</option>
+            </select>
+          </div>
+          <div class="form-text tabular" id="limitPreview">Ví dụ nhập 2000 với ".000 ₫" = 2.000.000 ₫.</div>
+        </div>
+
+        <button type="submit" class="btn btn-success w-100 py-2">
+          <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Lưu hạn mức tháng {{ month_label }}
+        </button>
+      </form>
+      {% else %}
+      <div class="empty py-4">
+        <i class="bi bi-tags" aria-hidden="true"></i>
+        <p class="mb-2">Bạn chưa có danh mục chi nào.</p>
+        <a href="{{ url_for('categories') }}" class="btn btn-outline-success btn-sm">Quản lý danh mục</a>
+      </div>
+      {% endif %}
+
+      <hr class="my-4">
+      <div class="small text-secondary">
+        <div class="fw-semibold text-dark mb-2">Quy ước màu thanh tiến độ:</div>
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge rounded-pill bg-success" style="min-width: 78px;">&lt; 80%</span>
+          <span>An toàn, còn nhiều ngân sách</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge rounded-pill bg-warning text-dark" style="min-width: 78px;">80% – 99%</span>
+          <span>Sắp chạm hạn mức</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge rounded-pill bg-danger" style="min-width: 78px;">≥ 100%</span>
+          <span>Vượt hạn mức chi tiêu</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Danh sách tiến độ theo từng danh mục -->
+  <div class="col-lg-8">
+    <section class="panel">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="mb-0"><i class="bi bi-bar-chart-steps me-1 text-success" aria-hidden="true"></i>Tiến độ theo danh mục</h2>
+        <a href="{{ url_for('transactions_export', month=month) }}" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Xuất CSV tháng {{ month_label }}
+        </a>
+      </div>
+
+      {% if items %}
+      <div class="d-flex flex-column gap-3">
+        {% for item in items %}
+        <div class="budget-item {{ 'budget-over' if item.status == 'danger' else ('budget-warn' if item.status == 'warning' else ('budget-none' if item.status == 'none' else '')) }}">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="tx-icon-sm expense" aria-hidden="true">
+                <i class="bi bi-{{ category_icons.get(item.category_name, 'tag') }}"></i>
+              </span>
+              <div>
+                <div class="fw-semibold">{{ item.category_name }}</div>
+                <small class="text-secondary tabular">
+                  Đã chi: <strong class="{{ 'text-danger' if item.status == 'danger' else 'text-dark' }}">{{ item.spent | vnd }}</strong>
+                  {% if item.amount_limit > 0 %}
+                    / Hạn mức: <strong class="text-dark">{{ item.amount_limit | vnd }}</strong>
+                  {% else %}
+                    (chưa đặt hạn mức)
+                  {% endif %}
+                </small>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+              {% if item.amount_limit > 0 %}
+                <span class="badge rounded-pill tabular {{ 'bg-danger' if item.status == 'danger' else ('bg-warning text-dark' if item.status == 'warning' else 'bg-success') }}">
+                  {{ item.percent }}%
+                </span>
+              {% endif %}
+              <button type="button" class="btn btn-outline-primary btn-sm btn-icon"
+                      title="Đặt hoặc sửa hạn mức"
+                      aria-label="Đặt hoặc sửa hạn mức {{ item.category_name }}"
+                      data-cat-id="{{ item.category_id }}"
+                      data-limit="{{ item.amount_limit }}"
+                      onclick="fillBudgetForm(this)">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
+              </button>
+              {% if item.budget_id %}
+              <form method="post" action="{{ url_for('budget_delete', budget_id=item.budget_id) }}"
+                    onsubmit="return confirm('Xóa hạn mức của danh mục {{ item.category_name }} trong tháng {{ month_label }}?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="month_year" value="{{ month }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm btn-icon"
+                        title="Xóa hạn mức" aria-label="Xóa hạn mức {{ item.category_name }}">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if item.amount_limit > 0 %}
+          <div class="progress budget-progress" role="progressbar"
+               aria-label="Tiến độ chi tiêu {{ item.category_name }}"
+               aria-valuenow="{{ item.bar_width }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar {{ item.bar_class }} {{ 'text-dark' if item.status == 'warning' else '' }}"
+                 style="width: {{ item.bar_width }}%">
+              {% if item.bar_width >= 15 %}{{ item.percent }}%{% endif %}
+            </div>
+          </div>
+
+          <div class="mt-2 small d-flex justify-content-between flex-wrap gap-1">
+            {% if item.status == 'danger' %}
+              <span class="text-danger fw-semibold tabular">
+                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                Cảnh báo: Đã vượt hạn mức {{ (item.spent - item.amount_limit) | vnd }}!
+              </span>
+            {% elif item.status == 'warning' %}
+              <span class="text-warning-emphasis fw-semibold tabular">
+                <i class="bi bi-exclamation-circle-fill me-1" aria-hidden="true"></i>
+                Sắp hết hạn mức — còn lại {{ item.remaining | vnd }}.
+              </span>
+            {% else %}
+              <span class="text-success fw-medium tabular">
+                <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>
+                Trong hạn mức — còn lại {{ item.remaining | vnd }}.
+              </span>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="small text-secondary">
+            Chưa có hạn mức cho danh mục này. Bấm <i class="bi bi-pencil" aria-hidden="true"></i> để thiết lập nhanh.
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">
+        <i class="bi bi-wallet2" aria-hidden="true"></i>
+        <p class="mt-2 mb-0">Chưa có danh mục chi tiêu nào để đặt hạn mức.</p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const catSelect = document.getElementById("budget_category");
+  const limitInput = document.getElementById("amount_limit");
+  const scaleSelect = document.getElementById("amount_scale");
+  const limitPreview = document.getElementById("limitPreview");
+
+  function updateLimitPreview() {
+    if (!limitInput || !scaleSelect || !limitPreview) return;
+    const raw = limitInput.value.replace(/[.,\s]/g, "");
+    if (!raw || !/^\d+$/.test(raw)) {
+      limitPreview.textContent = 'Ví dụ nhập 2000 với ".000 ₫" = 2.000.000 ₫.';
+      return;
+    }
+    const total = parseInt(raw, 10) * (scaleSelect.value === "1000" ? 1000 : 1);
+    limitPreview.textContent = "Hạn mức sẽ lưu: " + total.toLocaleString("vi-VN") + " ₫";
+  }
+
+  function fillBudgetForm(btn) {
+    if (!catSelect || !limitInput || !scaleSelect) return;
+    const catId = btn.dataset.catId;
+    const limit = parseInt(btn.dataset.limit || "0", 10);
+    catSelect.value = catId;
+    if (limit > 0) {
+      if (limit % 1000 === 0) {
+        limitInput.value = String(limit / 1000);
+        scaleSelect.value = "1000";
+      } else {
+        limitInput.value = String(limit);
+        scaleSelect.value = "1";
+      }
+    } else {
+      limitInput.value = "";
+      scaleSelect.value = "1000";
+    }
+    updateLimitPreview();
+    limitInput.focus();
+    limitInput.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  if (limitInput && scaleSelect) {
+    limitInput.addEventListener("input", updateLimitPreview);
+    scaleSelect.addEventListener("change", updateLimitPreview);
+  }
+</script>
+{% endblock %}

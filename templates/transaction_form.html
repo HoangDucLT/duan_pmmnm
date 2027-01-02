@@ -3,12 +3,17 @@
 
 {% block content %}
 <div class="form-panel">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 fw-bold mb-0">
-      {{ 'Sửa giao dịch' if mode == 'edit' else 'Thêm giao dịch mới' }}
-    </h1>
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h4 fw-bold mb-1">
+        {{ 'Sửa giao dịch' if mode == 'edit' else 'Thêm giao dịch mới' }}
+      </h1>
+      <p class="text-secondary small mb-0">
+        {{ 'Cập nhật lại thông tin khoản thu hoặc chi.' if mode == 'edit' else 'Ghi nhanh khoản thu hoặc chi vào sổ.' }}
+      </p>
+    </div>
     <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary btn-sm">
-      <i class="bi bi-arrow-left me-1"></i>Quay lại
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Quay lại
     </a>
   </div>
 
@@ -18,18 +23,18 @@
 
     <!-- Chọn loại Thu / Chi -->
     <div class="mb-3">
-      <label class="form-label fw-medium">Loại giao dịch</label>
+      <label class="form-label small fw-semibold">Loại giao dịch</label>
       <div class="btn-group w-100" role="group" aria-label="Loại giao dịch">
         <input type="radio" class="btn-check" name="type" id="type_expense" value="expense"
                {{ 'checked' if form_data.type == 'expense' }}>
-        <label class="btn btn-outline-danger" for="type_expense">
-          <i class="bi bi-arrow-up-circle me-1"></i>Chi tiêu
+        <label class="btn btn-outline-danger py-2" for="type_expense">
+          <i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>Chi tiêu
         </label>
 
         <input type="radio" class="btn-check" name="type" id="type_income" value="income"
                {{ 'checked' if form_data.type == 'income' }}>
-        <label class="btn btn-outline-success" for="type_income">
-          <i class="bi bi-arrow-down-circle me-1"></i>Thu nhập
+        <label class="btn btn-outline-success py-2" for="type_income">
+          <i class="bi bi-arrow-down-circle me-1" aria-hidden="true"></i>Thu nhập
         </label>
       </div>
     </div>
@@ -37,9 +42,9 @@
     <!-- Danh mục tương ứng -->
     <div class="mb-3">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <label for="category_id" class="form-label fw-medium mb-0">Danh mục</label>
+        <label for="category_id" class="form-label small fw-semibold mb-0">Danh mục</label>
         <a href="{{ url_for('categories') }}" class="small text-decoration-none">
-          <i class="bi bi-plus-circle me-1"></i>Quản lý danh mục
+          <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Quản lý danh mục
         </a>
       </div>
       <select id="category_id" name="category_id" class="form-select" required>
@@ -53,42 +58,42 @@
       </select>
     </div>
 
-    <!-- Số tiền VNĐ (mặc định tự thêm .000 phía sau) -->
+    <!-- Số tiền VNĐ -->
     {% set use_thousand = (form_data.get('amount_scale', '1000') == '1000') %}
     <input type="hidden" name="amount_scale" id="amount_scale" value="{{ '1000' if use_thousand else '1' }}">
     <div class="mb-3">
-      <label for="amount" class="form-label fw-medium">
+      <label for="amount" class="form-label small fw-semibold">
         Số tiền {% if use_thousand %}<span class="text-secondary fw-normal">(tự thêm .000 ₫)</span>{% else %}(VNĐ){% endif %}
       </label>
-      <div class="input-group">
-        <input type="number" id="amount" name="amount" class="form-control"
+      <div class="input-group input-group-lg">
+        <input type="number" id="amount" name="amount" class="form-control fw-bold tabular"
                min="1" max="{{ 999999999 if use_thousand else 999999999999 }}" step="1" inputmode="numeric"
-               placeholder="{{ 'Ví dụ: 50' if use_thousand else 'Ví dụ: 50000' }}"
+               placeholder="{{ '50' if use_thousand else '50000' }}"
                value="{{ form_data.amount }}" required>
-        <span class="input-group-text fw-semibold text-secondary">{{ '.000 ₫' if use_thousand else '₫' }}</span>
+        <span class="input-group-text fw-semibold text-secondary bg-light">{{ '.000 ₫' if use_thousand else '₫' }}</span>
       </div>
-      <div class="form-text" id="amountPreview"></div>
+      <div class="form-text tabular" id="amountPreview"></div>
     </div>
 
     <!-- Ngày giao dịch -->
     <div class="mb-3">
-      <label for="date" class="form-label fw-medium">Ngày</label>
+      <label for="date" class="form-label small fw-semibold">Ngày</label>
       <input type="date" id="date" name="date" class="form-control"
              value="{{ form_data.date }}" required>
     </div>
 
     <!-- Ghi chú -->
     <div class="mb-4">
-      <label for="note" class="form-label fw-medium">Ghi chú <span class="text-secondary fw-normal">(tùy chọn)</span></label>
+      <label for="note" class="form-label small fw-semibold">Ghi chú <span class="text-secondary fw-normal">(tùy chọn)</span></label>
       <input type="text" id="note" name="note" class="form-control" maxlength="255"
              placeholder="Ví dụ: Cà phê sáng với nhóm" value="{{ form_data.note }}">
     </div>
 
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-success flex-grow-1">
-        <i class="bi bi-check-lg me-1"></i>{{ 'Lưu thay đổi' if mode == 'edit' else 'Thêm giao dịch' }}
+      <button type="submit" class="btn btn-success py-2 flex-grow-1">
+        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>{{ 'Lưu thay đổi' if mode == 'edit' else 'Thêm giao dịch' }}
       </button>
-      <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary">Hủy</a>
+      <a href="{{ url_for('transactions') }}" class="btn btn-outline-secondary py-2 px-4">Hủy</a>
     </div>
   </form>
 </div>
@@ -105,7 +110,6 @@
     const selectedType = document.querySelector('input[name="type"]:checked').value;
     let firstValid = "";
     let currentValid = false;
-
     for (const opt of categorySelect.options) {
       if (!opt.value) continue;
       const match = opt.dataset.type === selectedType;
@@ -114,10 +118,7 @@
       if (match && !firstValid) firstValid = opt.value;
       if (match && opt.selected) currentValid = true;
     }
-
-    if (!currentValid) {
-      categorySelect.value = firstValid;
-    }
+    if (!currentValid) categorySelect.value = firstValid;
   }
 
   function updateAmountPreview() {
@@ -130,8 +131,7 @@
       return;
     }
     const total = Number(raw) * scale;
-    const formatted = total.toLocaleString("vi-VN") + " ₫";
-    amountPreview.textContent = "Số tiền thực tế sẽ lưu: " + formatted;
+    amountPreview.textContent = "Số tiền thực tế sẽ lưu: " + total.toLocaleString("vi-VN") + " ₫";
   }
 
   typeRadios.forEach(r => r.addEventListener("change", syncCategories));

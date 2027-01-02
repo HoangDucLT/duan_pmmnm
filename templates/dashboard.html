@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Tổng quan{% endblock %}
+{% block title %}Tổng quan - Sổ Chi Tiêu{% endblock %}
 
 {% macro money(n) %}{{ "{:,}".format(n).replace(",", ".") }} ₫{% endmacro %}
 
@@ -8,46 +8,108 @@
   'Mua sắm':'bag', 'Hóa đơn':'receipt', 'Lương':'cash-stack', 'Thưởng':'gift',
   'Thu nhập khác':'piggy-bank'} %}
 
-<p class="text-secondary mb-2">Xin chào, {{ session.username }}. Đây là tình hình tháng {{ month }}.</p>
-
-<section class="balance">
+<div class="page-header mb-3">
   <div>
-    <div>Chênh lệch thu chi tháng này</div>
+    <h1 class="page-title">Xin chào, {{ session.username }}</h1>
+    <p class="page-subtitle">Tổng quan tình hình tài chính cá nhân tháng {{ month }}.</p>
+  </div>
+  <span class="badge bg-white text-dark border px-3 py-2 fw-medium">
+    <i class="bi bi-calendar3 me-1 text-success" aria-hidden="true"></i>Tháng {{ month }}
+  </span>
+</div>
+
+<section class="balance" aria-label="Tổng hợp số dư tháng {{ month }}">
+  <div>
+    <div class="balance-label">
+      <i class="bi bi-wallet2" aria-hidden="true"></i>
+      <span>Chênh lệch thu chi tháng {{ month }}</span>
+    </div>
     <div class="balance-number">{{ money(income - expense) }}</div>
   </div>
   <div class="balance-split">
-    <div><i class="bi bi-arrow-down-circle"></i> Thu<strong>{{ money(income) }}</strong></div>
-    <div><i class="bi bi-arrow-up-circle"></i> Chi<strong>{{ money(expense) }}</strong></div>
+    <div>
+      <span class="split-label"><i class="bi bi-arrow-down-circle" aria-hidden="true"></i> Tổng Thu</span>
+      <strong>{{ money(income) }}</strong>
+    </div>
+    <div>
+      <span class="split-label"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i> Tổng Chi</span>
+      <strong>{{ money(expense) }}</strong>
+    </div>
   </div>
 </section>
+
+<nav class="quick-actions" aria-label="Lối tắt nhanh">
+  <a class="quick-action-btn primary" href="{{ url_for('transaction_new') }}">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i><span>Thêm giao dịch</span>
+  </a>
+  <a class="quick-action-btn qa-tx" href="{{ url_for('transactions') }}">
+    <i class="bi bi-list-ul" aria-hidden="true"></i><span>Sổ giao dịch</span>
+  </a>
+  <a class="quick-action-btn qa-bud" href="{{ url_for('budgets') }}">
+    <i class="bi bi-shield-check" aria-hidden="true"></i><span>Hạn mức tháng</span>
+  </a>
+  <a class="quick-action-btn qa-stat" href="{{ url_for('statistics') }}">
+    <i class="bi bi-pie-chart" aria-hidden="true"></i><span>Biểu đồ thống kê</span>
+  </a>
+  <a class="quick-action-btn qa-cat" href="{{ url_for('categories') }}">
+    <i class="bi bi-tags" aria-hidden="true"></i><span>Danh mục</span>
+  </a>
+</nav>
 
 <div class="row g-3 mt-1">
   <div class="col-lg-7">
     <section class="panel">
-      <h2>Giao dịch gần đây</h2>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-clock-history me-1 text-success" aria-hidden="true"></i>Giao dịch gần đây</h2>
+        {% if recent %}
+        <a href="{{ url_for('transactions') }}" class="small fw-medium text-decoration-none">
+          Xem tất cả <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% endif %}
+      </div>
       {% for t in recent %}
       <div class="row-item">
-        <span class="icon {{ t.type }}"><i class="bi bi-{{ icons.get(t.name, 'tag') }}"></i></span>
-        <span class="flex-grow-1">{{ t.name }}<small>{{ t.date }} {{ t.note or '' }}</small></span>
-        <strong class="{{ 'text-success' if t.type == 'income' else 'text-danger' }}">
-          {{ '+' if t.type == 'income' else '-' }}{{ money(t.amount) }}</strong>
+        <span class="icon {{ t.type }}" aria-hidden="true">
+          <i class="bi bi-{{ icons.get(t.name, 'tag') }}"></i>
+        </span>
+        <div class="flex-grow-1 min-w-0">
+          <div class="fw-semibold text-truncate">{{ t.name }}</div>
+          <small class="text-truncate">{{ t.date }}{% if t.note %} · {{ t.note }}{% endif %}</small>
+        </div>
+        <strong class="text-nowrap tabular {{ 'text-success' if t.type == 'income' else 'text-danger' }}">
+          {{ '+' if t.type == 'income' else '-' }}{{ money(t.amount) }}
+        </strong>
       </div>
       {% else %}
       <div class="empty">
-        <i class="bi bi-wallet2"></i>
-        <p>Chưa có giao dịch nào.<br>Khoản thu chi của bạn sẽ hiện ở đây.</p>
-        <a class="btn btn-success" href="{{ url_for('transactions') }}">Đến trang Giao dịch</a>
+        <i class="bi bi-wallet2" aria-hidden="true"></i>
+        <h3 class="h6 fw-semibold text-dark mt-1">Chưa có giao dịch nào</h3>
+        <p class="mb-3">Các khoản thu chi bạn ghi chép sẽ xuất hiện tại đây.</p>
+        <a class="btn btn-success btn-sm px-3" href="{{ url_for('transaction_new') }}">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm giao dịch đầu tiên
+        </a>
       </div>
       {% endfor %}
     </section>
   </div>
+
   <div class="col-lg-5">
     <section class="panel">
-      {% for kind, label in [('expense','Danh mục chi'), ('income','Danh mục thu')] %}
-      <h2 class="{{ 'mt-4' if not loop.first }}">{{ label }}</h2>
+      {% for kind, label, icon in [('expense', 'Danh mục chi', 'arrow-up-circle'), ('income', 'Danh mục thu', 'arrow-down-circle')] %}
+      <div class="d-flex justify-content-between align-items-center {{ 'mt-4' if not loop.first }} mb-2">
+        <h2 class="mb-0">
+          <i class="bi bi-{{ icon }} me-1 {{ 'text-danger' if kind == 'expense' else 'text-success' }}" aria-hidden="true"></i>{{ label }}
+        </h2>
+        {% if loop.first %}
+        <a href="{{ url_for('categories') }}" class="small fw-medium text-decoration-none">Quản lý</a>
+        {% endif %}
+      </div>
       <div class="cat-grid">
         {% for c in categories if c.type == kind %}
-        <div><span class="icon {{ kind }}"><i class="bi bi-{{ icons.get(c.name, 'tag') }}"></i></span>{{ c.name }}</div>
+        <div class="cat-tile">
+          <span class="icon {{ kind }}" aria-hidden="true"><i class="bi bi-{{ icons.get(c.name, 'tag') }}"></i></span>
+          <span class="d-block text-truncate">{{ c.name }}</span>
+        </div>
         {% endfor %}
       </div>
       {% endfor %}

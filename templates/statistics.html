@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% block title %}Thống kê - Sổ Chi Tiêu{% endblock %}
+
+{% set chart_palette = [
+  '#4f46e5', '#ec4899', '#f59e0b', '#06b6d4',
+  '#10b981', '#8b5cf6', '#f97316', '#14b8a6',
+  '#e11d48', '#3b82f6'
+] %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Thống kê &amp; Báo cáo</h1>
+    <p class="page-subtitle">Phân tích cơ cấu chi tiêu tháng {{ month_label }} và xu hướng 6 tháng gần nhất.</p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <form method="get" action="{{ url_for('statistics') }}" class="d-flex align-items-center gap-2">
+      <label for="stat_month" class="small text-secondary text-nowrap mb-0">Tháng:</label>
+      <input type="month" id="stat_month" name="month" class="form-control form-control-sm"
+             value="{{ month }}" onchange="this.form.submit()">
+      <button type="submit" class="btn btn-outline-success btn-sm">Xem</button>
+    </form>
+    <a href="{{ url_for('transactions_export', month=month) }}" class="btn btn-success btn-sm">
+      <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Xuất báo cáo CSV
+    </a>
+  </div>
+</div>
+
+<!-- 3 thẻ tóm tắt tháng được chọn -->
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="summary-card">
+      <div>
+        <div class="label">Tổng Thu tháng {{ month_label }}</div>
+        <div class="value text-success" id="statIncome">{{ stats.summary.income | vnd }}</div>
+      </div>
+      <span class="icon-sm income" aria-hidden="true"><i class="bi bi-arrow-down-circle"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="summary-card">
+      <div>
+        <div class="label">Tổng Chi tháng {{ month_label }}</div>
+        <div class="value text-danger" id="statExpense">{{ stats.summary.expense | vnd }}</div>
+      </div>
+      <span class="icon-sm expense" aria-hidden="true"><i class="bi bi-arrow-up-circle"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="summary-card balance-card">
+      <div>
+        <div class="label">Chênh lệch Thu – Chi</div>
+        <div class="value" id="statBalance">{{ stats.summary.balance | vnd }}</div>
+        <small class="text-white-50 tabular" id="statSavingRate">
+          {% if stats.summary.income > 0 %}
+            Tỷ lệ tiết kiệm: {{ stats.summary.saving_rate }}%
+          {% else %}
+            Chưa có thu nhập trong tháng
+          {% endif %}
+        </small>
+      </div>
+      <span class="icon-sm" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>
+    </div>
+  </div>
+</div>
+
+<!-- 2 biểu đồ Chart.js -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <section class="panel">
+      <h2 class="mb-3"><i class="bi bi-pie-chart me-1 text-success" aria-hidden="true"></i>Cơ cấu chi tiêu tháng {{ month_label }}</h2>
+      <div class="chart-wrap" id="doughnutWrap">
+        <canvas id="expenseDoughnutChart" aria-label="Biểu đồ tròn cơ cấu chi tiêu theo danh mục"></canvas>
+      </div>
+      <div class="empty py-4 d-none" id="doughnutEmpty">
+        <i class="bi bi-pie-chart" aria-hidden="true"></i>
+        <p class="mt-2 mb-0">Chưa có khoản chi nào trong tháng {{ month_label }}.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="panel">
+      <h2 class="mb-3"><i class="bi bi-bar-chart-line me-1 text-success" aria-hidden="true"></i>So sánh Thu – Chi 6 tháng gần nhất</h2>
+      <div class="chart-wrap">
+        <canvas id="incomeExpenseBarChart" aria-label="Biểu đồ cột so sánh tổng thu và tổng chi 6 tháng gần nhất"></canvas>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Bảng chi tiết cơ cấu chi tiêu -->
+<section class="panel p-0 overflow-hidden">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 pb-2">
+    <h2 class="mb-0"><i class="bi bi-list-ul me-1 text-success" aria-hidden="true"></i>Chi tiết chi tiêu theo danh mục</h2>
+    <a href="{{ url_for('budgets', month=month) }}" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Xem hạn mức tháng {{ month_label }}
+    </a>
+  </div>
+  {% if stats.category_breakdown %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 tx-table">
+      <thead>
+        <tr>
+          <th class="ps-3">Danh mục</th>
+          <th class="text-end">Số tiền</th>
+          <th class="text-end" style="width: 110px;">Tỷ trọng</th>
+          <th class="pe-3" style="width: 32%;">Biểu diễn</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in stats.category_breakdown %}
+        {% set dot_color = chart_palette[loop.index0 % (chart_palette | length)] %}
+        <tr>
+          <td class="ps-3">
+            <div class="d-flex align-items-center gap-2">
+              <span class="legend-dot" style="background: {{ dot_color }};" aria-hidden="true"></span>
+              <span class="tx-icon-sm expense" aria-hidden="true">
+                <i class="bi bi-{{ category_icons.get(row.category, 'tag') }}"></i>
+              </span>
+              <span class="fw-semibold">{{ row.category }}</span>
+            </div>
+          </td>
+          <td class="text-end fw-bold text-danger">{{ row.amount | vnd }}</td>
+          <td class="text-end fw-medium">{{ row.percent }}%</td>
+          <td class="pe-3">
+            <div class="progress" style="height: 10px; border-radius: 999px;">
+              <div class="progress-bar" role="progressbar"
+                   style="width: {{ row.percent }}%; background: {{ dot_color }}; border-radius: 999px;"
+                   aria-label="Tỷ trọng {{ row.category }} {{ row.percent }}%"
+                   aria-valuenow="{{ row.percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty py-4">
+    <i class="bi bi-receipt" aria-hidden="true"></i>
+    <p class="mt-2 mb-0">Chưa có dữ liệu chi tiêu trong tháng {{ month_label }}.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const CHART_COLORS = {{ chart_palette | tojson }};
+
+  Chart.defaults.font.family = '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
+  Chart.defaults.color = "#4c5e54";
+
+  function formatVnd(value) {
+    return Number(value || 0).toLocaleString("vi-VN") + " ₫";
+  }
+
+  function formatCompactVnd(value) {
+    const n = Number(value || 0);
+    if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(n % 1_000_000_000 === 0 ? 0 : 1) + " tỷ";
+    if (n >= 1_000_000) return (n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1) + " tr";
+    if (n >= 1_000) return (n / 1_000).toFixed(0) + "k";
+    return n + " ₫";
+  }
+
+  // Hiển thị tổng chi ngay giữa vòng tròn Doughnut
+  const centerTotalPlugin = {
+    id: "centerTotal",
+    afterDraw(chart) {
+      const total = chart.config.options.plugins?.centerTotal?.value;
+      if (total == null) return;
+      const { ctx, chartArea } = chart;
+      if (!chartArea) return;
+      const cx = (chartArea.left + chartArea.right) / 2;
+      const cy = (chartArea.top + chartArea.bottom) / 2;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#65776d";
+      ctx.font = "500 12px 'Be Vietnam Pro', sans-serif";
+      ctx.fillText("Tổng chi", cx, cy - 11);
+      ctx.fillStyle = "#102018";
+      ctx.font = "700 16px 'Be Vietnam Pro', sans-serif";
+      ctx.fillText(formatCompactVnd(total), cx, cy + 11);
+      ctx.restore();
+    }
+  };
+
+  async function loadCharts() {
+    const apiUrl = "{{ url_for('api_statistics', month=month) }}";
+    let data;
+    try {
+      const resp = await fetch(apiUrl, { headers: { "Accept": "application/json" } });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      data = await resp.json();
+    } catch (err) {
+      console.error("Không tải được dữ liệu thống kê:", err);
+      return;
+    }
+
+    // 1. Doughnut Chart — Cơ cấu chi tiêu
+    const breakdown = data.category_breakdown || [];
+    const doughnutWrap = document.getElementById("doughnutWrap");
+    const doughnutEmpty = document.getElementById("doughnutEmpty");
+
+    if (breakdown.length === 0) {
+      doughnutWrap.classList.add("d-none");
+      doughnutEmpty.classList.remove("d-none");
+    } else {
+      const doughnutCtx = document.getElementById("expenseDoughnutChart").getContext("2d");
+      new Chart(doughnutCtx, {
+        type: "doughnut",
+        plugins: [centerTotalPlugin],
+        data: {
+          labels: breakdown.map(item => item.category),
+          datasets: [{
+            data: breakdown.map(item => item.amount),
+            backgroundColor: breakdown.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]),
+            borderWidth: 2,
+            borderColor: "#ffffff",
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: {
+            centerTotal: { value: data.summary.expense },
+            legend: {
+              position: "bottom",
+              labels: {
+                usePointStyle: true,
+                pointStyle: "circle",
+                padding: 14,
+                font: { size: 12, weight: "500" }
+              }
+            },
+            tooltip: {
+              backgroundColor: "#102018",
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                label: (ctx) => {
+                  const pct = breakdown[ctx.dataIndex].percent;
+                  return ` ${ctx.label}: ${formatVnd(ctx.parsed)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // 2. Bar Chart — So sánh Thu & Chi 6 tháng gần nhất
+    const cmp = data.monthly_comparison;
+    const barCtx = document.getElementById("incomeExpenseBarChart").getContext("2d");
+    new Chart(barCtx, {
+      type: "bar",
+      data: {
+        labels: cmp.labels,
+        datasets: [
+          {
+            label: "Tổng Thu",
+            data: cmp.income,
+            backgroundColor: "#10b981",
+            hoverBackgroundColor: "#059669",
+            borderRadius: { topLeft: 8, topRight: 8 },
+            maxBarThickness: 36
+          },
+          {
+            label: "Tổng Chi",
+            data: cmp.expense,
+            backgroundColor: "#f43f5e",
+            hoverBackgroundColor: "#e11d48",
+            borderRadius: { topLeft: 8, topRight: 8 },
+            maxBarThickness: 36
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { font: { weight: "500" } }
+          },
+          y: {
+            beginAtZero: true,
+            border: { display: false, dash: [4, 4] },
+            grid: { color: "#e6ede8" },
+            ticks: {
+              callback: (value) => formatCompactVnd(value)
+            }
+          }
+        },
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: {
+              usePointStyle: true,
+              pointStyle: "circle",
+              padding: 16,
+              font: { size: 12, weight: "500" }
+            }
+          },
+          tooltip: {
+            backgroundColor: "#102018",
+            padding: 10,
+            cornerRadius: 8,
+            callbacks: {
+              label: (ctx) => ` ${ctx.dataset.label}: ${formatVnd(ctx.parsed.y)}`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  loadCharts();
+</script>
+{% endblock %}
